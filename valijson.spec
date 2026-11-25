@@ -4,9 +4,9 @@
 %bcond tests 1
 
 Name:           valijson
-Version:        1.1.3
+Version:        1.1.5
 Release:        %autorelease
-Summary:        Header-only JSON Schema validation library for C++11
+Summary:        Header-only JSON Schema validation library for Modern C++
 
 %global forgeurl0 https://github.com/tristanpenman/valijson
 %global forgeurl1 https://github.com/json-schema-org/JSON-Schema-Test-Suite
@@ -15,14 +15,9 @@ Summary:        Header-only JSON Schema validation library for C++11
 %global tag1 7ab81c077a6ff1bcf8d3c35b7209e1b402d465de
 %forgemeta -a
 
-# valijson is distributed under BSD-2-Clause license, except for two
-# files which are BSL-1.0:
-#   - examples/valijson_nlohmann_bundled.hpp (not shipped)
-#   - include/compat/optional.hpp
-#     (moved to include/valijson/compat/optional.hpp in %%prep)
-# It appears `optional.hpp` is derived/forked from Boost.Optional.
+# valijson is distributed under BSD-2-Clause license.
 # The test suite (Source1) is MIT, but not shipped with the binary RPM.
-License:        BSD-2-Clause AND BSL-1.0
+License:        BSD-2-Clause
 URL:            %forgeurl
 Source0:        %forgesource0
 Source1:        %forgesource1
@@ -35,6 +30,8 @@ Patch:          thirdparty_cleanup.patch
 ExcludeArch:    %{ix86}
 
 BuildRequires:  cmake
+# cURLpp is required in examples/remote_resolution_url.cpp
+BuildRequires:  curlpp-devel
 BuildRequires:  gcc-c++
 %if %{with tests}
 BuildRequires:  boost-devel
@@ -49,29 +46,24 @@ BuildRequires:  picojson-devel
 %endif
 
 %global _description %{expand:
-Valijson provides a simple validation API that allows you to load JSON
-Schemas, and validate documents loaded by one of several supported
-parser libraries.
+Valijson provides a simple validation API that allows you to load JSON Schemas,
+and validate documents loaded by one of several supported parser libraries. A
+compiler with full C++17 support is required.
 
-The goal of this project is to support validation of all constraints
-available in JSON Schema v7, while being competitive with the
-performance of a hand-written schema validator.}
+The goal of this project is to support validation of all constraints available
+in JSON Schema v7, while being competitive with the performance of a
+hand-written schema validator.}
 
 %description %_description
 
 %package devel
+
 Summary:        Header files for %{name}
-
-Requires:       boost-devel
-Requires:       cmake(jsoncpp)
-Requires:       cmake(nlohmann_json)
-Requires:       cmake(pocojson)
-Requires:       cmake(qt5core)
-Requires:       cmake(rapidjson)
-Requires:       cmake(yaml-cpp)
-Requires:       picojson-devel
-
 Provides:       valijson-static = %{version}-%{release}
+# For tracking purposes like e.g. https://src.fedoraproject.org/rpms/mfem
+# provides bundled(catch2)
+Provides:       bundled(JSON-Schema-Test-Suite)
+BuildArch: noarch
 
 %description devel
 %{summary}
@@ -82,24 +74,19 @@ Provides:       valijson-static = %{version}-%{release}
 # Remove bundled libs (git submodule stubs)
 rm -rfv thirdparty/*
 
-# Remove examples (not shipped)
-rm -rv examples/
-
 # Install test data
 tar xzf %{SOURCE1} -C thirdparty
 mv -v thirdparty/JSON-Schema-Test-Suite-%{tag1}/ thirdparty/JSON-Schema-Test-Suite/
 
-# Remove `json11` headers
-rm -v include/valijson/utils/json11_utils.hpp
-rm -v include/valijson/adapters/json11_adapter.hpp
-
 %conf
 %cmake \
-    -DCMAKE_BUILD_TYPE=Release \
-    %{?with_tests:-Dvalijson_BUILD_TESTS:BOOL=ON}
+  -DCMAKE_BUILD_TYPE=Release \
+  -Dvalijson_EXCLUDE_JSON11=1 \
+  -Dvalijson_BUILD_EXAMPLES=1 \
+  -Dvalijson_BUILD_TESTS=%{with tests}
 
 %build
-%cmake_build --config Release
+%cmake_build
 
 %install
 %cmake_install
@@ -112,11 +99,11 @@ popd
 %endif
 
 %files devel
-%doc Authors README.md
+%doc Authors README.md examples
 %license LICENSE
-%{_includedir}/%{name}/
-%{_libdir}/cmake/%{name}/
+%{_includedir}/%{name}
+%{_datadir}/cmake/%{name}
 
 %changelog
-* Thu Nov 5 2026 Alexey Savchkov <alexdev@mail.ee> - 1.1.3
-- Update the patch for v1.1.3
+* Mon Nov 30 2026 Alexey Savchkov <alexdev@mail.ee> - 1.1.5
+- Update the patch for v1.1.5

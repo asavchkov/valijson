@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 0c651b7..f78e6b5 100644
+index 7a616ae..5f7fd6c 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -102,69 +102,42 @@ if(Qt${QT_VERSION_MAJOR}Core_FOUND)
+@@ -108,16 +108,6 @@ if(Qt${QT_VERSION_MAJOR}Core_FOUND)
      set(valijson_QT_CORE_TARGET Qt${QT_VERSION_MAJOR}::Core)
  endif()
  
@@ -16,21 +16,13 @@ index 0c651b7..f78e6b5 100644
 -target_include_directories(jsoncpp SYSTEM PRIVATE thirdparty/jsoncpp/include)
 -set_target_properties(jsoncpp PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/thirdparty/jsoncpp)
 -
--add_library(json11
--    thirdparty/json11/json11.cpp
--)
--
--target_include_directories(json11 SYSTEM PRIVATE thirdparty/json11)
--if(MSVC)
--    target_compile_options(json11 PRIVATE /FIcstdint)
--else()
--    target_compile_options(json11 PRIVATE
--        -include cstdint
--        $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wno-unqualified-std-cast-call>
--    )
--endif()
--set_target_properties(json11 PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/thirdparty/json11)
--
+ if(NOT valijson_EXCLUDE_JSON11)
+     add_library(json11
+         thirdparty/json11/json11.cpp
+@@ -135,34 +125,33 @@ if(NOT valijson_EXCLUDE_JSON11)
+     set_target_properties(json11 PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/thirdparty/json11)
+ endif()
+ 
 -# yaml-cpp library
 -file(GLOB yamlcpp_SOURCES "thirdparty/yaml-cpp/src/*.cpp")
 -add_library(yamlcpp ${yamlcpp_SOURCES})
@@ -57,7 +49,6 @@ index 0c651b7..f78e6b5 100644
 +#    thirdparty/nlohmann-json/include
 +#    thirdparty/yaml-cpp/include
 +#)
-+
 +# Use system libraries for above dependencies where availale
 +# GTest is included conditionally below
 +# json11 is deprecated
@@ -82,27 +73,17 @@ index 0c651b7..f78e6b5 100644
 +    find_package(GTest REQUIRED)
  
      set(TEST_SOURCES
--        tests/test_adapter_comparison.cpp
-         tests/test_date_time_format.cpp
-         tests/test_double_parser.cpp
-         tests/test_fetch_absolute_uri_document_callback.cpp
-         tests/test_fetch_relative_uri_document_callback.cpp
-         tests/test_fetch_urn_document_callback.cpp
-         tests/test_json_pointer.cpp
--        tests/test_json11_adapter.cpp
-         tests/test_jsoncpp_adapter.cpp
-         tests/test_nlohmann_json_adapter.cpp
-         tests/test_rapidjson_adapter.cpp
-@@ -178,7 +151,7 @@ if(valijson_BUILD_TESTS)
+         tests/test_adapter_comparison.cpp
+@@ -188,7 +177,7 @@ if(valijson_BUILD_TESTS)
          tests/test_utf8_utils.cpp
      )
  
--    set(TEST_LIBS gtest_main jsoncpp json11 yamlcpp)
+-    set(TEST_LIBS gtest_main jsoncpp yamlcpp)
 +    set(TEST_LIBS gtest_main jsoncpp yaml-cpp)
  
-     if(Boost_FOUND)
-         include_directories(${Boost_INCLUDE_DIRS})
-@@ -207,6 +180,10 @@ if(valijson_BUILD_TESTS)
+     if(NOT valijson_EXCLUDE_JSON11)
+         list(APPEND TEST_SOURCES tests/test_json11_adapter.cpp)
+@@ -225,6 +214,10 @@ if(valijson_BUILD_TESTS)
              "Boost is required when valijson_REQUIRE_ALL_ADAPTER_TESTS is enabled.")
      endif()
  
@@ -113,7 +94,7 @@ index 0c651b7..f78e6b5 100644
      if(Poco_FOUND)
          list(APPEND TEST_SOURCES tests/test_poco_json_adapter.cpp)
          list(APPEND TEST_LIBS
-@@ -246,7 +223,7 @@ if(valijson_BUILD_TESTS)
+@@ -264,7 +257,7 @@ if(valijson_BUILD_TESTS)
  
      if(NOT MSVC)
          set_target_properties(test_suite PROPERTIES
@@ -122,8 +103,8 @@ index 0c651b7..f78e6b5 100644
              CXX_STANDARD 17
          )
      endif()
-@@ -277,7 +254,7 @@ if(valijson_BUILD_TESTS)
-         target_compile_definitions(test_suite PRIVATE "VALIJSON_BUILD_QT_ADAPTER")
+@@ -299,7 +292,7 @@ if(valijson_BUILD_TESTS)
+         target_compile_definitions(test_suite PRIVATE "VALIJSON_BUILD_JSON11_ADAPTER")
      endif()
  
 -    target_link_libraries(test_suite ${TEST_LIBS} ${Boost_LIBRARIES})
@@ -131,45 +112,3 @@ index 0c651b7..f78e6b5 100644
  endif()
  
  if(valijson_BUILD_EXAMPLES)
-diff --git a/tests/test_validator.cpp b/tests/test_validator.cpp
-index ab6fe99..3c82ad2 100644
---- a/tests/test_validator.cpp
-+++ b/tests/test_validator.cpp
-@@ -13,12 +13,10 @@
- 
- #include <gtest/gtest.h>
- 
--#include <valijson/adapters/json11_adapter.hpp>
- #include <valijson/adapters/jsoncpp_adapter.hpp>
- #include <valijson/adapters/rapidjson_adapter.hpp>
- #include <valijson/adapters/picojson_adapter.hpp>
- #include <valijson/adapters/nlohmann_json_adapter.hpp>
--#include <valijson/utils/json11_utils.hpp>
- #include <valijson/utils/jsoncpp_utils.hpp>
- #include <valijson/utils/picojson_utils.hpp>
- #include <valijson/utils/rapidjson_utils.hpp>
-@@ -187,7 +185,6 @@ protected:
-                          const std::set<std::string> &skipCases =
-                                  std::set<std::string>())
-     {
--        processTestFile<valijson::adapters::Json11Adapter>(testFile, version, skipCases);
-         processTestFile<valijson::adapters::JsonCppAdapter>(testFile, version, skipCases);
-         processTestFile<valijson::adapters::RapidJsonAdapter>(testFile, version, skipCases);
-         processTestFile<valijson::adapters::PicoJsonAdapter>(testFile, version, skipCases);
-diff --git a/tests/test_validator_with_custom_regular_expression_engine.cpp b/tests/test_validator_with_custom_regular_expression_engine.cpp
-index 42423c4..44c38a3 100644
---- a/tests/test_validator_with_custom_regular_expression_engine.cpp
-+++ b/tests/test_validator_with_custom_regular_expression_engine.cpp
-@@ -10,12 +10,10 @@
- 
- #include <gtest/gtest.h>
- 
--#include <valijson/adapters/json11_adapter.hpp>
- #include <valijson/adapters/jsoncpp_adapter.hpp>
- #include <valijson/adapters/rapidjson_adapter.hpp>
- #include <valijson/adapters/picojson_adapter.hpp>
- #include <valijson/adapters/nlohmann_json_adapter.hpp>
--#include <valijson/utils/json11_utils.hpp>
- #include <valijson/utils/jsoncpp_utils.hpp>
- #include <valijson/utils/picojson_utils.hpp>
- #include <valijson/utils/rapidjson_utils.hpp>
